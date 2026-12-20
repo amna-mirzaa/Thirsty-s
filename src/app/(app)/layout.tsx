@@ -14,6 +14,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <Link href="/" className="text-base font-bold text-slate-900">
               Lottery Inventory
             </Link>
+            <Link href="/books" className="text-slate-700 hover:text-blue-700">
+              Books
+            </Link>
             {can(staff, "manage_staff") ? (
               <Link href="/staff" className="text-slate-700 hover:text-blue-700">
                 Staff
