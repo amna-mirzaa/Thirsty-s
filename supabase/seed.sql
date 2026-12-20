@@ -1,0 +1,2 @@
+-- Local development seed data (none yet). Default denominations and store
+-- settings are created by the 20261220000400_defaults.sql migration.
