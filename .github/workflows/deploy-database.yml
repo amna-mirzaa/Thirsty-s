@@ -27,7 +27,7 @@ jobs:
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+      PROJECT_ID_INPUT: ${{ secrets.SUPABASE_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
@@ -35,11 +35,22 @@ jobs:
           version: 3.7.0
       - name: Check secrets are set
         run: |
-          for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID; do
-            if [ -z "${!v}" ]; then echo "Missing repository secret $v"; exit 1; fi
+          for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD PROJECT_ID_INPUT; do
+            if [ -z "${!v}" ]; then echo "Missing repository secret ${v/PROJECT_ID_INPUT/SUPABASE_PROJECT_ID}"; exit 1; fi
           done
+      - name: Read project ID
+        # Accepts the bare project ID or a pasted project URL / dashboard link.
+        run: |
+          raw="$(printf '%s' "$PROJECT_ID_INPUT" | tr -d '[:space:]')"
+          ref="$(printf '%s' "$raw" | sed -E 's#^https?://##; s#^([a-z]{20})\.supabase\.co.*#\1#; s#.*/project/([a-z]{20}).*#\1#')"
+          if ! printf '%s' "$ref" | grep -Eq '^[a-z]{20}$'; then
+            echo "::error::SUPABASE_PROJECT_ID should be the 20-letter Project ID (Supabase -> Project Settings -> General). The saved value is ${#raw} characters long and is not in that form."
+            exit 1
+          fi
+          echo "::add-mask::$ref"
+          echo "PROJECT_REF=$ref" >> "$GITHUB_ENV"
       - name: Link project
-        run: supabase link --project-ref "$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
+        run: supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
       - name: Show pending migrations
         run: supabase migration list --remote --password "$SUPABASE_DB_PASSWORD"
       - name: Apply migrations
