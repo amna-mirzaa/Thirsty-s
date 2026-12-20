@@ -12,6 +12,7 @@ const OWNER_EMAIL = process.env.OWNER_EMAIL;
 const OWNER_PASSWORD = process.env.OWNER_PASSWORD;
 const CASHIER_EMAIL = `cashier-${Date.now()}@example.test`;
 const CASHIER_PASSWORD = "CashierPass-123";
+const CASHIER_NAME = `Test Cashier ${Date.now()}`;
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH ?? "/usr/bin/google-chrome",
@@ -52,17 +53,18 @@ try {
     assert.match(body, /Business date: \d{4}-\d{2}-\d{2}/);
     assert.match(body, /Owner: full access/);
     assert.ok(await owner.getByRole("link", { name: "Staff" }).isVisible());
+    assert.ok(await owner.getByRole("link", { name: "Books" }).isVisible());
   });
 
   await step("owner creates a cashier with closing access", async () => {
     await owner.goto(`${BASE}/staff`);
-    await owner.fill("#displayName", "Test Cashier");
+    await owner.fill("#displayName", CASHIER_NAME);
     await owner.fill("#email", CASHIER_EMAIL);
     await owner.fill("#password", CASHIER_PASSWORD);
     await owner.check("input[name=canSubmitClosing]");
     await owner.click("text=Create cashier");
     await owner.getByRole("status").filter({ hasText: "can now sign in" }).waitFor();
-    assert.ok(await owner.locator("td", { hasText: "Test Cashier" }).isVisible());
+    assert.ok(await owner.locator("td", { hasText: CASHIER_NAME }).isVisible());
   });
 
   const cashierCtx = await browser.newContext();
@@ -78,9 +80,17 @@ try {
     assert.match(await cashier.locator("body").innerText(), /owner only/);
   });
 
+  await step("cashier sees Books but cannot open the add-book page", async () => {
+    await cashier.goto(`${BASE}/books`);
+    assert.match(await cashier.locator("h1").innerText(), /Books/);
+    assert.equal(await cashier.getByRole("link", { name: "+ Add book" }).count(), 0);
+    await cashier.goto(`${BASE}/books/new`);
+    await cashier.waitForURL(/\/\?denied=1$/);
+  });
+
   await step("owner disables the cashier; their open session loses access", async () => {
     await owner.goto(`${BASE}/staff`);
-    const row = owner.locator("tr", { hasText: "Test Cashier" });
+    const row = owner.locator("tr", { hasText: CASHIER_NAME });
     await row.getByRole("button", { name: "Disable" }).click();
     await row.getByText("Disabled").waitFor();
     await cashier.goto(`${BASE}/`);

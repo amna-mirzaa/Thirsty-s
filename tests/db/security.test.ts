@@ -229,3 +229,19 @@ describe("owner", () => {
       ).rejects.toThrow(/permission denied/);
     }));
 });
+
+describe("function privileges", () => {
+  it("anonymous callers cannot execute any app function", () =>
+    withDb(async (db) => {
+      const { rows } = await db.query(
+        `select p.oid::regprocedure::text as fn
+           from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+          where n.nspname = 'public' and p.prokind = 'f'
+            and has_function_privilege('anon', p.oid, 'execute')
+            and p.proname not like 'gtrgm%' and p.proname not like 'gbt%'
+            and p.proname not like '%_btree%' and p.proname not like 'gist%'
+            and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')`,
+      );
+      expect(rows.map((r) => r.fn)).toEqual([]);
+    }));
+});

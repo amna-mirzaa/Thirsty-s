@@ -45,7 +45,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       </Card>
 
       <Alert tone="info">
-        Book management and the daily closing screen are being built next (Phases 3 and 4).
+        Books are ready under the Books tab. The daily closing screen is being built next.
       </Alert>
     </div>
   );
