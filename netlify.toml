@@ -1,0 +1,11 @@
+# Netlify build settings. Netlify detects Next.js and adds its runtime
+# automatically. Environment variables are set in the Netlify dashboard,
+# never in this file (see docs/DEPLOY.md).
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # Skip Netlify's own secret scan false-positive on the public Supabase URL/key.
+  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
