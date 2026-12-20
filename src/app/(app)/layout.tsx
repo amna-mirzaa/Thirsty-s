@@ -14,9 +14,19 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <Link href="/" className="text-base font-bold text-slate-900">
               Lottery Inventory
             </Link>
+            {can(staff, "enter_closing") ? (
+              <Link href="/closing" className="text-slate-700 hover:text-blue-700">
+                Closing
+              </Link>
+            ) : null}
             <Link href="/books" className="text-slate-700 hover:text-blue-700">
               Books
             </Link>
+            {staff.role === "owner" ? (
+              <Link href="/closings" className="text-slate-700 hover:text-blue-700">
+                History
+              </Link>
+            ) : null}
             {can(staff, "manage_staff") ? (
               <Link href="/staff" className="text-slate-700 hover:text-blue-700">
                 Staff
