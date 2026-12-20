@@ -7,14 +7,16 @@ remaining inventory, book changes and an auditable history.
 It does **not** validate tickets, pay prizes, connect to a state lottery or a
 POS system, or manage more than one store.
 
-> Status: **Phase 2 (foundation)**. Database schema, permissions, sign-in and
-> staff management are in place. Book management, the daily closing workflow
-> and reports come in Phases 3 to 5. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> Status: **Phase 3 (business logic)**. Sign-in, permissions, staff
+> management, books and the daily closing (enter, submit, owner finalize,
+> missed dates) are in place. Owner corrections to finalized closings and
+> reports come next. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
+> [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Stack
 
 Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 ·
-Supabase Auth + PostgreSQL · Vitest · hosted on Vercel (not deployed yet).
+Supabase Auth + PostgreSQL · Vitest · hosted free on Netlify + Supabase ([docs/DEPLOY.md](docs/DEPLOY.md)).
 
 ## Key rules
 
@@ -84,6 +86,11 @@ It drives Chrome (`CHROME_PATH`, default `/usr/bin/google-chrome`) through
 sign-in, cashier creation, the owner-only Staff page and disabling a cashier.
 It creates a test cashier, so run it only against a local database.
 
+`tests/e2e/closing.mjs` (same setup, plus `CASHIER_EMAIL`/`CASHIER_PASSWORD`
+of a cashier who may enter closings, and no closing yet for today) drives a
+cashier entering and submitting tonight's closing on a phone-sized screen and
+the owner finalizing it. Set `SHOTS_DIR` to save screenshots.
+
 CI (`.github/workflows/ci.yml`) runs lint, type check, all tests and the
 build on every pull request.
 
@@ -92,7 +99,7 @@ build on every pull request.
 ```
 supabase/migrations/   schema, guards, row-level security, defaults
 src/lib/               auth (server-side checks), permissions, money helpers, Supabase clients
-src/app/               pages: /login, / (home), /staff (owner)
+src/app/               pages: /login, / (home), /closing, /books, /closings and /staff (owner)
 src/proxy.ts           refreshes the session cookie; redirects signed-out visitors
 tests/db/              database integration tests
 scripts/               one-off admin scripts (create the owner)

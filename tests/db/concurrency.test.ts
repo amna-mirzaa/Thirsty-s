@@ -106,4 +106,37 @@ describe("concurrent requests", () => {
       await b.end();
     }
   });
+  it("two people saving tonight's closing at once: one closing, the other is told to reload", async () => {
+    const [a, b] = [await connectAs(owner), await connectAs(owner)];
+    try {
+      const { rows } = await a.query("select id from public.ticket_types where price_cents = 1000");
+      const created = await a.query("select public.add_book($1, $2, '2000', 'CLOSE-RACE', null, true) as r", [
+        randomUUID(),
+        rows[0].id,
+      ]);
+      const bookId = created.rows[0].r.book_id;
+      const day = (await a.query("select public.store_business_date()::text as d")).rows[0].d;
+      const sql = "select public.save_closing($1, $2, null, $3, false, null) as r";
+      const outcomes = await Promise.allSettled([
+        a.query(sql, [randomUUID(), day, JSON.stringify([{ book_id: bookId, next_position: 5 }])]),
+        b.query(sql, [randomUUID(), day, JSON.stringify([{ book_id: bookId, next_position: 9 }])]),
+      ]);
+      const ok = outcomes.filter((o) => o.status === "fulfilled");
+      const failed = outcomes.filter((o) => o.status === "rejected") as PromiseRejectedResult[];
+      expect(ok).toHaveLength(1);
+      expect(failed).toHaveLength(1);
+      const n = await a.query("select count(*)::int as n from public.closings where business_date = $1", [day]);
+      expect(n.rows[0].n).toBe(1);
+      const lines = await a.query(
+        `select count(*)::int as n from public.closing_lines l join public.closings c on c.id = l.closing_id
+          where c.business_date = $1 and l.book_id = $2`,
+        [day, bookId],
+      );
+      expect(lines.rows[0].n).toBe(1);
+      expect(String(failed[0].reason)).toMatch(/Someone else changed this closing/);
+    } finally {
+      await a.end();
+      await b.end();
+    }
+  });
 });

@@ -1,0 +1,58 @@
+name: Back up database
+
+# Nightly backup of the hosted Supabase database, because the free plan has
+# no automatic backups. Saves the schema, roles and all data (including staff
+# logins) as a private workflow artifact kept for 30 days. Only people with
+# access to this private repository can download it. See docs/DEPLOY.md for
+# how to restore.
+#
+# Uses the same repository secrets as "Deploy database migrations".
+
+on:
+  schedule:
+    # 09:30 UTC = 4:30 or 5:30 AM in Maryland, after the 4 AM business-day cutoff.
+    - cron: "30 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-database
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+      - name: Check secrets are set
+        run: |
+          for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID; do
+            if [ -z "${!v}" ]; then echo "Missing repository secret $v"; exit 1; fi
+          done
+      - name: Link project
+        run: supabase link --project-ref "$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
+      - name: Dump roles, schema and data
+        run: |
+          mkdir -p backup
+          supabase db dump --remote --password "$SUPABASE_DB_PASSWORD" --role-only -f backup/roles.sql
+          supabase db dump --remote --password "$SUPABASE_DB_PASSWORD" -f backup/schema.sql
+          supabase db dump --remote --password "$SUPABASE_DB_PASSWORD" --data-only --use-copy -f backup/data.sql
+          # Fail loudly if the data dump is missing the closing records.
+          grep -q 'COPY "public"."closings"' backup/data.sql
+          ls -la backup
+      - uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ github.run_id }}
+          path: backup/
+          retention-days: 30
+          if-no-files-found: error

@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { Alert, Card } from "@/components/ui";
+import { CLOSING_STATUS_LABELS } from "@/lib/closing";
 import { requireStaff } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
@@ -13,6 +15,9 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
     supabase.rpc("store_business_date"),
     supabase.from("books").select("id", { count: "exact", head: true }).eq("status", "active"),
   ]);
+  const canClose = can(staff, "enter_closing");
+  const { data: sheet } = canClose ? await supabase.rpc("closing_sheet", { p_business_date: null }) : { data: null };
+  const s = sheet as { business_date: string; blocked: string | null; gap: unknown; closing: { status: keyof typeof CLOSING_STATUS_LABELS } | null } | null;
 
   return (
     <div className="space-y-6">
@@ -44,9 +49,22 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         </dl>
       </Card>
 
-      <Alert tone="info">
-        Books are ready under the Books tab. The daily closing screen is being built next.
-      </Alert>
+      {s ? (
+        <Card title="Closing">
+          <p className="mb-3 text-slate-700">
+            Next closing to do: <strong>{s.business_date}</strong> ·{" "}
+            {s.closing ? CLOSING_STATUS_LABELS[s.closing.status] : "Not started"}
+          </p>
+          {s.blocked ? <Alert tone="error">{s.blocked}</Alert> : null}
+          {s.gap ? <Alert tone="error">A closing date was missed. The owner needs to record it.</Alert> : null}
+          <Link
+            href="/closing"
+            className="mt-3 inline-block rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800"
+          >
+            Open closing
+          </Link>
+        </Card>
+      ) : null}
     </div>
   );
 }
